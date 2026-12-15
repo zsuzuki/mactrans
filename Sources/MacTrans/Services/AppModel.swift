@@ -46,25 +46,32 @@ final class AppModel: ObservableObject {
     @Published private(set) var activeAudioSource: AudioInputSource?
 
     var canChangeAudioSource: Bool { !isStarting && !isRecording && !isFinishing }
-    var recordingStatus: String { "Recording · \((activeAudioSource ?? preferences.audioInputSource).title)" }
+    var recordingStatus: String { "Recording · \(preferences.useOpenAI ? "OpenAI · " : "")\((activeAudioSource ?? preferences.audioInputSource).title)" }
 
     func startRecording() {
         guard recordingTask == nil, !isStarting else { return }
         let source = preferences.audioInputSource
+        let cloud = preferences.useOpenAI
         isStarting = true
         statusText = "Starting · \(source.title)"
         showOverlay()
 
         Task {
+            var realtime: RealtimeTranslation?
             defer { isStarting = false }
             do {
-                try await transcriber.configure(
-                    modelPath: preferences.whisperModelPath,
-                    sourceLanguage: preferences.sourceLanguage,
-                    timeoutSeconds: preferences.chunkTimeoutSeconds,
-                    maxCharacters: preferences.maxChunkCharacters,
-                    mode: TextChunker.Mode(rawValue: preferences.chunkingMode) ?? .balanced
-                )
+                realtime = cloud ? try RealtimeTranslation(key: preferences.openAIKey, target: preferences.targetLanguage) : nil
+                if let realtime {
+                    try await realtime.connect()
+                } else {
+                    try await transcriber.configure(
+                        modelPath: preferences.whisperModelPath,
+                        sourceLanguage: preferences.sourceLanguage,
+                        timeoutSeconds: preferences.chunkTimeoutSeconds,
+                        maxCharacters: preferences.maxChunkCharacters,
+                        mode: TextChunker.Mode(rawValue: preferences.chunkingMode) ?? .balanced
+                    )
+                }
                 // One consumer preserves capture order. Bound backlog and report
                 // overload explicitly instead of silently dropping audio.
                 let (stream, continuation) = AsyncThrowingStream<CapturedAudio, Error>.makeStream(
@@ -83,8 +90,9 @@ final class AppModel: ObservableObject {
                 statusText = recordingStatus
                 lastError = nil
                 showOverlay()
-                recordingTask = Task { await consumeAudio(stream) }
+                recordingTask = Task { await consumeAudio(stream, realtime: realtime, continuation: continuation) }
             } catch {
+                realtime?.cancel()
                 await audioCapture.stop()
                 captureContinuation?.finish()
                 captureContinuation = nil
@@ -108,19 +116,45 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func consumeAudio(_ stream: AsyncThrowingStream<CapturedAudio, Error>) async {
+    private func consumeAudio(_ stream: AsyncThrowingStream<CapturedAudio, Error>,
+                              realtime: RealtimeTranslation?,
+                              continuation: AsyncThrowingStream<CapturedAudio, Error>.Continuation) async {
         do {
-            for try await audio in stream {
-                for update in try await transcriber.accept(samples: audio.samples, sampleRate: audio.sampleRate) {
-                    apply(update)
+            if let realtime {
+                let receiver = Task {
+                    do { try await realtime.listen(store: transcriptStore) }
+                    catch {
+                        continuation.finish(throwing: error)
+                        realtime.cancel()
+                        throw error
+                    }
                 }
+                defer { realtime.cancel() }
+                do {
+                    for try await audio in stream {
+                        try await realtime.append(audio.samples, rate: audio.sampleRate)
+                    }
+                    try await realtime.finish()
+                    try await receiver.value
+                } catch {
+                    realtime.cancel()
+                    _ = await receiver.result
+                    throw error
+                }
+            } else {
+                for try await audio in stream {
+                    for update in try await transcriber.accept(samples: audio.samples, sampleRate: audio.sampleRate) {
+                        apply(update)
+                    }
+                }
+                for update in try await transcriber.finish() { apply(update) }
             }
-            for update in try await transcriber.finish() { apply(update) }
             statusText = "Stopped"
         } catch {
             lastError = error.localizedDescription
-            statusText = "Transcription failed"
+            statusText = realtime == nil ? "Transcription failed" : "OpenAI translation failed"
         }
+        transcriptStore.finishRealtime()
         await audioCapture.stop()
         captureContinuation?.finish()
         captureContinuation = nil

@@ -2,6 +2,13 @@ import Foundation
 
 @MainActor
 final class AppPreferences: ObservableObject {
+    @Published var useOpenAI: Bool {
+        didSet { defaults.set(useOpenAI, forKey: "useOpenAI") }
+    }
+    @Published var openAIKey: String {
+        didSet { KeychainService.save(openAIKey, account: "openAIKey") }
+    }
+
     @Published var audioInputSource: AudioInputSource {
         didSet { defaults.set(audioInputSource.rawValue, forKey: Keys.audioInputSource) }
     }
@@ -70,6 +77,8 @@ final class AppPreferences: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        useOpenAI = defaults.bool(forKey: "useOpenAI")
+        openAIKey = KeychainService.read(account: "openAIKey")
         audioInputSource = AudioInputSource(rawValue: defaults.string(forKey: Keys.audioInputSource) ?? "") ?? .microphone
         sourceLanguage = defaults.string(forKey: Keys.sourceLanguage) ?? "English"
         targetLanguage = defaults.string(forKey: Keys.targetLanguage) ?? "Japanese"

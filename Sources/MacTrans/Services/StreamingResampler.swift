@@ -5,7 +5,11 @@ import AVFoundation
 final class StreamingResampler {
     private var converter: AVAudioConverter?
     private var sourceRate: Double?
-    private let targetRate = 16_000.0
+    private let targetRate: Double
+
+    init(targetRate: Double = 16_000) {
+        self.targetRate = targetRate
+    }
     private var inputFrameCount: Int64 = 0
     private var outputFrameCount = 0
 
@@ -24,7 +28,7 @@ final class StreamingResampler {
                       let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: targetRate,
                                                  channels: 1, interleaved: false),
                       let created = AVAudioConverter(from: source, to: target) else {
-                    throw WhisperTranscriberError.runtimeFailed("Cannot convert audio input to 16 kHz")
+                    throw WhisperTranscriberError.runtimeFailed("Cannot convert audio input to target sample rate")
                 }
                 created.primeMethod = .none
                 converter = created

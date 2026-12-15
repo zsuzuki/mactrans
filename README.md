@@ -1,6 +1,16 @@
 # MacTrans
 
-MacTrans は、macOS 専用の準リアルタイム翻訳アプリです。メニューバーに常駐し、マイクまたはシステム音声を `whisper.cpp` でローカル文字起こししてから、LM Studio の OpenAI 互換 API へ翻訳を依頼します。原文と翻訳文は画面右下のオーバーレイに並べて表示されます。
+MacTrans は、macOS 専用の準リアルタイム翻訳アプリです。メニューバーに常駐し、初期設定ではマイクまたはシステム音声を `whisper.cpp` でローカル文字起こししてから、LM Studio の OpenAI 互換 API へ翻訳を依頼します。原文と翻訳文は画面右下のオーバーレイに並べて表示されます。
+
+## OpenAI Realtimeで字幕を表示する
+
+1. メニューバーの `Settings...` → `Translation` → `Engine` で `OpenAI Realtime` を選びます。
+2. クレジットを付与されたAPI組織のプロジェクトで発行したキーを `OpenAI API key` に入力します。キーはMacのKeychainに保存されます。
+3. `Input` と `Target` を選んで録音を開始します。入力言語は自動判定です。停止時は残りの字幕が届くまで待ってから保存してください。
+
+録音中は無音を含む選択中の入力音声を [OpenAI Realtime Translation](https://developers.openai.com/api/docs/guides/realtime-translation) に送ります。オーバーレイを隠しても録音は続きます。API利用料が発生し、アプリはクレジット残高に応じた自動停止を行いません。
+
+翻訳に `gpt-realtime-translate`、原文表示に `gpt-realtime-whisper` を使います。原文と訳文は別々に届き、受信順にまとめるため段落の境界がずれることがあります。翻訳音声の再生とGemini TTSは使いません。OpenAIの字幕表示にはローカルモデルやLM Studioは不要です。
 
 ## 主な機能
 
@@ -22,8 +32,8 @@ MacTrans は、macOS 専用の準リアルタイム翻訳アプリです。メ�
 - Xcode Command Line Tools
 - Keychainに登録済みのApple Development署名証明書（録音権限をビルド間で保持するため）
 - ビルド済みの `whisper.cpp`（ストリーミングVAD APIに対応した v1.8.6 で検証）
-- `whisper.cpp` 用の GGML モデルファイル
-- LM Studio のローカルサーバー
+- ローカル文字起こし用の GGML モデルファイル（OpenAI字幕のみなら不要）
+- LM Studio のローカルサーバー（OpenAI字幕のみなら不要）
 
 現在の `Package.swift` は、リポジトリの兄弟ディレクトリにある `../whisper.cpp` を前提にリンクしています。
 

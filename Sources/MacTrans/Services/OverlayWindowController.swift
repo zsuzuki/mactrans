@@ -54,7 +54,7 @@ final class OverlayWindowController {
     }
 
     private func makePanel() -> NSPanel {
-        let rootView = OverlayView(model: model, store: model.transcriptStore)
+        let rootView = OverlayView(model: model, preferences: model.preferences, store: model.transcriptStore)
         let hostingController = NSHostingController(rootView: rootView)
         let panel = NSPanel(
             contentRect: NSRect(x: 0, y: 0, width: 420, height: 360),

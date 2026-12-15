@@ -2,6 +2,7 @@ import SwiftUI
 
 struct OverlayView: View {
     @ObservedObject var model: AppModel
+    @ObservedObject var preferences: AppPreferences
     @ObservedObject var store: TranscriptStore
     @State private var autoScroll = true
     @State private var lastCompletedSegmentID: UUID?
@@ -9,7 +10,7 @@ struct OverlayView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                Text("MacTrans")
+                Text(preferences.useOpenAI ? "OpenAI" : "MacTrans")
                     .font(.headline)
                 if let source = model.activeAudioSource {
                     Text(source.title)
@@ -88,6 +89,10 @@ struct OverlayView: View {
                 }
                 .onChange(of: store.segments) { _, segments in
                     guard autoScroll else { return }
+                    if let live = segments.last, live.state == .transcribing {
+                        proxy.scrollTo(live.id, anchor: .bottom)
+                        return
+                    }
                     guard let completed = segments.last(where: { $0.state == .translated || $0.state == .failed }) else {
                         return
                     }

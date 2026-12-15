@@ -27,32 +27,37 @@ struct MenuBarView: View {
             }
             .disabled(!model.canChangeAudioSource)
 
-            Picker("Source", selection: sourceLanguageBinding) {
-                Text("English").tag("English")
-                Text("Japanese").tag("Japanese")
-                Text("Chinese").tag("Chinese")
-                Text("Korean").tag("Korean")
-                Text("Auto").tag("Auto")
+            if preferences.useOpenAI {
+                Text("OpenAI Realtime · Auto source")
+            } else {
+                Picker("Source", selection: sourceLanguageBinding) {
+                    Text("English").tag("English")
+                    Text("Japanese").tag("Japanese")
+                    Text("Chinese").tag("Chinese")
+                    Text("Korean").tag("Korean")
+                    Text("Auto").tag("Auto")
+                }
             }
-
             Picker("Target", selection: targetLanguageBinding) {
                 Text("Japanese").tag("Japanese")
                 Text("English").tag("English")
                 Text("Chinese").tag("Chinese")
                 Text("Korean").tag("Korean")
             }
+            .disabled(preferences.useOpenAI && !model.canChangeAudioSource)
 
-            Divider()
+            if !preferences.useOpenAI {
+                Divider()
 
-            Text("Whisper model: \(model.whisperModelDisplayName)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+                Text("Whisper model: \(model.whisperModelDisplayName)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
 
-            Button("Choose Whisper Model...") {
-                model.chooseWhisperModel()
+                Button("Choose Whisper Model...") {
+                    model.chooseWhisperModel()
+                }
             }
-
             Divider()
 
             Button(model.isRecording ? "Stop Recording" : "Start Recording") {
@@ -76,10 +81,11 @@ struct MenuBarView: View {
 
             Divider()
 
-            SpeechMenuView(model: model, preferences: preferences, speech: model.speech)
+            if !preferences.useOpenAI {
+                SpeechMenuView(model: model, preferences: preferences, speech: model.speech)
 
-            Divider()
-
+                Divider()
+            }
             Button("Settings...") {
                 // Let the menu dismiss before taking focus from the previous app.
                 // Accessory apps aren't activated by opening their Settings scene.

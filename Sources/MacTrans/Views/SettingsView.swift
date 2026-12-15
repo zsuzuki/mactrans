@@ -18,9 +18,25 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section("Translation") {
+                Picker("Engine", selection: $preferences.useOpenAI) {
+                    Text("whisper.cpp + LM Studio").tag(false)
+                    Text("OpenAI Realtime").tag(true)
+                }
+                if preferences.useOpenAI {
+                    SecureField("OpenAI API key", text: $preferences.openAIKey)
+                    Text("Sends audio including silence to OpenAI while recording. API charges apply. Source is detected automatically. Captions only, no speech playback.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .disabled(!model.canChangeAudioSource)
+
             Section("Languages") {
                 TextField("Source language", text: $preferences.sourceLanguage)
+                    .disabled(preferences.useOpenAI)
                 TextField("Target language", text: $preferences.targetLanguage)
+                    .disabled(preferences.useOpenAI && !model.canChangeAudioSource)
             }
 
             Section("LM Studio") {
@@ -45,36 +61,38 @@ struct SettingsView: View {
                 }
             }
 
-            SpeechSettingsView(model: model, preferences: preferences, speech: model.speech)
+            if !preferences.useOpenAI {
+                SpeechSettingsView(model: model, preferences: preferences, speech: model.speech)
 
-            Section("whisper.cpp") {
-                HStack {
-                    TextField("Model path", text: $preferences.whisperModelPath)
-                        .textFieldStyle(.roundedBorder)
-                    Button("Choose...") {
-                        chooseWhisperModel()
+                Section("whisper.cpp") {
+                    HStack {
+                        TextField("Model path", text: $preferences.whisperModelPath)
+                            .textFieldStyle(.roundedBorder)
+                        Button("Choose...") {
+                            chooseWhisperModel()
+                        }
                     }
                 }
-            }
 
-            Section("Chunking") {
-                Picker("Mode", selection: $preferences.chunkingMode) {
-                    Text("Fast").tag("fast")
-                    Text("Balanced").tag("balanced")
-                    Text("Stable").tag("stable")
+                Section("Chunking") {
+                    Picker("Mode", selection: $preferences.chunkingMode) {
+                        Text("Fast").tag("fast")
+                        Text("Balanced").tag("balanced")
+                        Text("Stable").tag("stable")
+                    }
+
+                    HStack {
+                        Text("Stable phrase delay")
+                        Slider(value: $preferences.chunkTimeoutSeconds, in: 0.8...8.0, step: 0.2)
+                        Text("\(preferences.chunkTimeoutSeconds, specifier: "%.1f")s")
+                            .frame(width: 44, alignment: .trailing)
+                    }
+
+                    Stepper("Max characters: \(preferences.maxChunkCharacters)", value: $preferences.maxChunkCharacters, in: 60...800, step: 20)
+                    Text("Speech pauses finish a phrase automatically. During continuous speech, only stable words are committed; the delay never forces an unstable ending.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
-
-                HStack {
-                    Text("Stable phrase delay")
-                    Slider(value: $preferences.chunkTimeoutSeconds, in: 0.8...8.0, step: 0.2)
-                    Text("\(preferences.chunkTimeoutSeconds, specifier: "%.1f")s")
-                        .frame(width: 44, alignment: .trailing)
-                }
-
-                Stepper("Max characters: \(preferences.maxChunkCharacters)", value: $preferences.maxChunkCharacters, in: 60...800, step: 20)
-                Text("Speech pauses finish a phrase automatically. During continuous speech, only stable words are committed; the delay never forces an unstable ending.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
